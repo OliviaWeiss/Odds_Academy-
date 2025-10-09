@@ -1,5 +1,8 @@
 // import Express library and activate it
+
 import express from "express";
+import fetch from "node-fetch";
+import process from "process";
 const app = express();
 
 
@@ -10,16 +13,29 @@ app.get('/', (req, res) => { res.redirect('/index.html') })
 
 
 
-// listen for requests from the frontend
-app.get("/picture/:chosenDate", (req, res) => {
-    // assemble a url for NASA API
-    let url = new URL('https://api.nasa.gov/planetary/apod')
-    url.searchParams.set('date', req.params.chosenDate)     // chosenDate via the URL.
-    url.searchParams.set('api_key', process.env.NASA_KEY)   // API key via environment variable.
-    // Relay the results back to the frontend
-    fetch(url)
-        .then(response => response.json())
-        .then(json => res.send(json))
+
+// NFL Odds API proxy route
+app.get('/odds', async (req, res) => {
+    try {
+        const apiKey = process.env.ODDS_API_KEY;
+        if (!apiKey) {
+            return res.status(500).json({ error: 'API key not set in environment variables.' });
+        }
+        const oddsUrl = `https://api.the-odds-api.com/v4/sports/americanfootball_nfl/odds?regions=us&apiKey=${apiKey}&markets=h2h,spreads,totals`;
+        const response = await fetch(oddsUrl);
+        if (!response.ok) {
+            // Only read the body once as text for error logging
+            const errorText = await response.text();
+            console.error('Odds API error:', response.status, errorText);
+            return res.status(500).json({ error: 'Failed to fetch odds from Odds API', status: response.status, body: errorText });
+        }
+        // Only read the body once as JSON for success
+        const data = await response.json();
+        res.json(data);
+    } catch (err) {
+        console.error('Server error:', err);
+        res.status(500).json({ error: 'Error fetching odds', details: err.message });
+    }
 });
 
 
